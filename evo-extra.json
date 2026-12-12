@@ -2,7 +2,7 @@
   "name": "EvoCacheManager",
   "type": "plugin",
   "name_in_evo": "EvoCacheManager",
-  "category": "Widget",
+  "category": "Widgets",
   "description": "Evo Dashboard widget to generate the site cache",
   "author": "Nicola1971",
   "image": "assets/plugins/evocachemanager/thumb.webp"
