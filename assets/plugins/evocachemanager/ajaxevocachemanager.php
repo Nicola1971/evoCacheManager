@@ -26,6 +26,8 @@ if (!isset($_SERVER['HTTP_X_REQUESTED_WITH']) || strtolower($_SERVER['HTTP_X_REQ
     $modx->sendRedirect($modx->config['site_url']);
 }
 
+require_once __DIR__ . '/evocachemanager.functions.php';
+
 // Solo utenti loggati al manager
 if (empty($_SESSION['mgrInternalKey'])) {
     ecm_output(array('error' => 'not authorized'), 403);
@@ -50,59 +52,21 @@ function ecm_output(array $data, $status = 200)
 }
 
 if ($fun === 'get' || $fun === 'init') {
-    $cache_folder = MODX_BASE_PATH . $modx->getCacheFolder();
-
-    $res = $modx->db->select(
-        'id',
-        $modx->getFullTableName('site_content'),
-        "cacheable = '1' AND type = 'document' AND published = '1' AND template <> '0' AND deleted = '0' AND privateweb = '0' AND privatemgr = '0'"
-    );
-
-    $all_docs = array();
-    while ($line = $modx->db->getRow($res)) {
-        $all_docs[] = (int)$line['id'];
-    }
-    $count_all_docs = count($all_docs);
-
-    // ID dei documenti già in cache (docid_12_xxxx.pageCache.php -> 12)
-    $cached = array();
-    $files  = glob($cache_folder . 'docid_*');
-    if (is_array($files)) {
-        foreach ($files as $file) {
-            if (preg_match('/^docid_(\d+)/', basename($file), $m)) {
-                $cached[] = (int)$m[1];
-            }
-        }
-    }
-
-    foreach (array('error_page', 'unauthorized_page', 'site_unavailable_page') as $key) {
-        if (!empty($modx->config[$key])) {
-            $cached[] = (int)$modx->config[$key];
-        }
-    }
-
-    $no_cached_docs    = array_values(array_diff($all_docs, $cached));
+    $all_docs          = ecm_cacheable_docs($modx);
+    $count_all_docs    = count($all_docs);
+    $no_cached_docs    = array_values(array_diff($all_docs, ecm_cached_docs($modx)));
     $count_cached_docs = $count_all_docs - count($no_cached_docs);
     $has_curl          = function_exists('curl_init');
 
     if ($fun === 'get' && $has_curl) {
+        $ch = ecm_curl();
         while ($part > 0 && !empty($no_cached_docs)) {
             $id = array_pop($no_cached_docs);
             $part--;
             $count_cached_docs++;
 
-            $ch = curl_init();
             curl_setopt($ch, CURLOPT_URL, $modx->makeUrl($id, '', '', 'full'));
-            curl_setopt($ch, CURLOPT_HEADER, true);
-            curl_setopt($ch, CURLOPT_NOBODY, true);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 10);
             curl_exec($ch);
-            if (PHP_VERSION_ID < 80000) {
-                curl_close($ch); // da PHP 8 non serve (e in 8.5 è deprecata)
-            }
-            unset($ch);
         }
     }
 

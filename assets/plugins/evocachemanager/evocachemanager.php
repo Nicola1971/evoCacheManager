@@ -3,7 +3,35 @@ if(!defined('MODX_BASE_PATH')){die('What are you doing? Get out of here!');}
 
 global $modx;
 
+// Manager logout: start the cache creation in background, after the logout response has been sent
+if ($modx->event->name === 'OnManagerLogout') {
+    if (isset($cacheOnLogout) && $cacheOnLogout === 'Yes') {
+        require_once __DIR__ . '/evocachemanager.functions.php';
+        ecm_schedule_background_cache($modx);
+    }
+    return;
+}
+
+if (empty($_SESSION['mgrInternalKey'])) {
+    return;
+}
+// get manager role
+$internalKey = $modx->getLoginUserID('mgr');
+$sid = $modx->sid;
+$role = isset($_SESSION['mgrRole']) ? $_SESSION['mgrRole'] : '';
+$user = isset($_SESSION['mgrShortname']) ? $_SESSION['mgrShortname'] : '';
+$wdgVisibility = isset($wdgVisibility) ? $wdgVisibility : '';
+$ThisRole = isset($ThisRole) ? $ThisRole : '';
+$ThisUser = isset($ThisUser) ? $ThisUser : '';
+if ($role != 1 && $wdgVisibility == 'AdminOnly') {
+} elseif ($role == 1 && $wdgVisibility == 'AdminExcluded') {
+} elseif ($role != $ThisRole && $wdgVisibility == 'ThisRoleOnly') {
+} elseif ($user != $ThisUser && $wdgVisibility == 'ThisUserOnly') {
+} else {
+
 $plugin_path = $modx->config['base_path'] . "assets/plugins/evocachemanager/";
+// base_url also covers sites installed in a subfolder (e.g. http://localhost/mysite/)
+$ajax_url = $modx->config['base_url'] . 'assets/plugins/evocachemanager/ajaxevocachemanager.php';
 
 include($plugin_path.'lang/english.inc.php');
 
@@ -147,7 +175,7 @@ if($e->name == 'OnManagerWelcomeHome') {
 					function getCache() {
 						if (doCacheVal) {
 							$.ajax({
-								url: "/assets/plugins/evocachemanager/ajaxevocachemanager.php",
+								url: "'.$ajax_url.'",
 								type: "POST",
 								data: { 
 									fun: "get",
@@ -171,7 +199,7 @@ if($e->name == 'OnManagerWelcomeHome') {
 					
 					function initCache() {
 						$.ajax({
-							url: "/assets/plugins/evocachemanager/ajaxevocachemanager.php",
+							url: "'.$ajax_url.'",
 							type: "POST",
 							data: { 
 								fun: "init",
@@ -183,7 +211,7 @@ if($e->name == 'OnManagerWelcomeHome') {
 					function refreshCache() {
 						$("#ecm_progress_bar").css({"width": "0%"});
 						$.ajax({
-							url: "/assets/plugins/evocachemanager/ajaxevocachemanager.php",
+							url: "'.$ajax_url.'",
 							type: "POST",
 							data: { 
 								fun: "init",
@@ -195,7 +223,7 @@ if($e->name == 'OnManagerWelcomeHome') {
 					function clearCache() {
 						$("#ecm_progress_bar").css({"width": "0%"});
 						$.ajax({
-							url: "/assets/plugins/evocachemanager/ajaxevocachemanager.php",
+							url: "'.$ajax_url.'",
 							type: "POST",
 							data: { 
 								fun: "clear",
@@ -213,4 +241,5 @@ if($e->name == 'OnManagerWelcomeHome') {
     ];
 
     $e->output(serialize($widgets));
+}
 }
