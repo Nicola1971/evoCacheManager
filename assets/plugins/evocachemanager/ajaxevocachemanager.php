@@ -36,6 +36,21 @@ if (empty($_SESSION['mgrInternalKey'])) {
 @set_time_limit(600);
 
 /**
+ * Titolo di una pagina, sempre in UTF-8 come richiede il JSON
+ */
+function ecm_title($modx, $id)
+{
+    $res   = $modx->db->select('pagetitle', $modx->getFullTableName('site_content'), 'id = ' . (int)$id);
+    $title = (string)$modx->db->getValue($res);
+    if (!preg_match('//u', $title)) {
+        $charset = !empty($modx->config['modx_charset']) ? $modx->config['modx_charset'] : 'ISO-8859-1';
+        $title   = mb_convert_encoding($title, 'UTF-8', strtoupper($charset) === 'UTF-8' ? 'ISO-8859-1' : $charset);
+    }
+
+    return $title;
+}
+
+/**
  * Pulisce il buffer e invia la risposta JSON
  */
 function ecm_output(array $data, $status = 200)
@@ -52,31 +67,62 @@ function ecm_output(array $data, $status = 200)
 }
 
 if ($fun === 'get' || $fun === 'init') {
-    $all_docs          = ecm_cacheable_docs($modx);
-    $count_all_docs    = count($all_docs);
-    $no_cached_docs    = array_values(array_diff($all_docs, ecm_cached_docs($modx)));
-    $count_cached_docs = $count_all_docs - count($no_cached_docs);
-    $has_curl          = function_exists('curl_init');
+    $docs    = ecm_cacheable_docs($modx);
+    $enabled = !empty($modx->config['enable_cache']);
+    $online  = !empty($modx->config['site_status']);
+    $skipped = array();
+    $next    = 0;
+    $error   = '';
 
-    if ($fun === 'get' && $has_curl) {
-        $ch = ecm_curl();
-        while ($part > 0 && !empty($no_cached_docs)) {
-            $id = array_pop($no_cached_docs);
-            $part--;
-            $count_cached_docs++;
+    if ($fun === 'get' && $enabled && $online) {
+        if (!function_exists('curl_init')) {
+            $error = 'PHP cURL';
+        } else {
+            // Le pagine possono essere lente: non blocca le altre schede del manager
+            session_write_close();
 
-            curl_setopt($ch, CURLOPT_URL, $modx->makeUrl($id, '', '', 'full'));
-            curl_exec($ch);
+            // Si procede per ID crescente: una pagina che non va in cache viene saltata, non riprovata
+            $after  = isset($_POST['after']) ? (int)$_POST['after'] : 0;
+            $start  = microtime(true);
+            $failed = 0;
+            $done   = 0;
+            $ch     = ecm_curl();
+            foreach (array_diff($docs, ecm_cached_docs($modx)) as $id) {
+                if ($id <= $after) {
+                    continue;
+                }
+                if ($done >= $part || ($done > 0 && microtime(true) - $start > 15)) {
+                    $next = $after;
+                    break;
+                }
+                list($reason, $detail) = ecm_cache_page($modx, $ch, $id);
+                $after = $id;
+                $done++;
+                if ($reason !== '') {
+                    $skipped[] = array('id' => $id, 'title' => ecm_title($modx, $id), 'reason' => $reason, 'detail' => $detail);
+                }
+                $failed = $reason === 'connection' ? $failed + 1 : 0;
+                if ($failed >= 3) {
+                    $error = $detail; // il sito non risponde a se stesso: inutile insistere
+                    break;
+                }
+            }
+            clearstatcache();
         }
     }
 
-    $perc = $count_all_docs > 0 ? (int)floor($count_cached_docs / $count_all_docs * 100) : 100;
+    $all    = count($docs);
+    $cached = count(array_intersect($docs, ecm_cached_docs($modx)));
 
     ecm_output(array(
-        'count_cached_docs' => $count_cached_docs,
-        'count_all_docs'    => $count_all_docs,
-        'perc'              => $perc,
-        'do'                => ($count_cached_docs < $count_all_docs) && $has_curl,
+        'count_cached_docs' => $cached,
+        'count_all_docs'    => $all,
+        'perc'              => $all > 0 ? (int)floor($cached / $all * 100) : 0,
+        'enabled'           => $enabled,
+        'online'            => $online,
+        'next'              => $next,
+        'skipped'           => $skipped,
+        'error'             => $error,
     ));
 }
 

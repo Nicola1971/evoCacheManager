@@ -7,10 +7,18 @@ if (!defined('MODX_BASE_PATH')) {
 }
 
 /**
- * IDs of the documents that Evolution can cache, in ascending order
+ * IDs of the documents that Evolution can cache, in ascending order.
+ * Service pages (error, unauthorized, site unavailable) are left out, unless one of them is the home page.
  */
 function ecm_cacheable_docs($modx)
 {
+    $service = array();
+    foreach (array('error_page', 'unauthorized_page', 'site_unavailable_page') as $key) {
+        if (!empty($modx->config[$key]) && (int)$modx->config[$key] !== (int)$modx->config['site_start']) {
+            $service[] = (int)$modx->config[$key];
+        }
+    }
+
     $res = $modx->db->select(
         'id',
         $modx->getFullTableName('site_content'),
@@ -23,12 +31,11 @@ function ecm_cacheable_docs($modx)
         $docs[] = (int)$line['id'];
     }
 
-    return $docs;
+    return array_values(array_diff($docs, $service));
 }
 
 /**
- * IDs of the documents already in cache (docid_12_xxxx.pageCache.php -> 12),
- * plus the service pages, which must not be requested
+ * IDs of the documents already in cache (docid_12_xxxx.pageCache.php -> 12)
  */
 function ecm_cached_docs($modx)
 {
@@ -37,18 +44,78 @@ function ecm_cached_docs($modx)
     if (is_array($files)) {
         foreach ($files as $file) {
             if (preg_match('/^docid_(\d+)/', basename($file), $m)) {
-                $cached[] = (int)$m[1];
+                $cached[(int)$m[1]] = (int)$m[1];
             }
         }
     }
 
-    foreach (array('error_page', 'unauthorized_page', 'site_unavailable_page') as $key) {
-        if (!empty($modx->config[$key])) {
-            $cached[] = (int)$modx->config[$key];
+    return $cached;
+}
+
+function ecm_is_cached($modx, $id)
+{
+    $base = MODX_BASE_PATH . $modx->getCacheFolder() . 'docid_' . (int)$id;
+
+    return is_file($base . '.pageCache.php') || glob($base . '_*.pageCache.php');
+}
+
+/**
+ * Request a page, so that Evolution saves it in cache.
+ *
+ * @return array why it was not saved: '' (saved), 'connection', 'http', 'redirect' or 'not_saved', and a detail
+ */
+function ecm_cache_page($modx, $ch, $id)
+{
+    curl_setopt($ch, CURLOPT_URL, $modx->makeUrl($id, '', '', 'full'));
+    $done = curl_exec($ch) !== false;
+
+    // Evolution writes the file after the answer has been sent: allow it a moment
+    $code  = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $tries = $done && $code < 400 ? 10 : 1;
+    while (true) {
+        clearstatcache();
+        if (ecm_is_cached($modx, $id)) {
+            return array('', '');
         }
+        if (--$tries < 1) {
+            break;
+        }
+        usleep(50000);
     }
 
-    return $cached;
+    if (!$done) {
+        return array('connection', curl_error($ch));
+    }
+    if ($code >= 400) {
+        return array('http', 'HTTP ' . $code);
+    }
+    if (curl_getinfo($ch, CURLINFO_REDIRECT_COUNT) > 0) {
+        return array('redirect', (string)curl_getinfo($ch, CURLINFO_EFFECTIVE_URL));
+    }
+
+    return array('not_saved', '');
+}
+
+/**
+ * Write in the System Events log which pages were not cached after a logout, and why
+ */
+function ecm_log_skipped($modx, array $skipped, $error)
+{
+    if (empty($skipped) && $error === '') {
+        return;
+    }
+
+    $lines = array();
+    if ($error !== '') {
+        $lines[] = 'Cache on logout stopped: ' . $error;
+    }
+    foreach (array_slice($skipped, 0, 50, true) as $id => $why) {
+        $lines[] = "Page $id not cached: $why";
+    }
+    if (count($skipped) > 50) {
+        $lines[] = '+ ' . (count($skipped) - 50);
+    }
+    $modx->logEvent(0, $error !== '' ? 2 : 1, implode('<br>', array_map('htmlspecialchars', $lines)), 'EvoCacheManager');
 }
 
 /**
@@ -64,7 +131,7 @@ function ecm_curl()
         CURLOPT_FOLLOWLOCATION => true,
         CURLOPT_MAXREDIRS      => 5,
         CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_TIMEOUT        => 10,
+        CURLOPT_TIMEOUT        => 30,
         CURLOPT_COOKIEFILE     => '',
         CURLOPT_USERAGENT      => 'EvoCacheManager',
         // The site calls itself: local sites often have a self-signed certificate

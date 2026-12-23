@@ -132,14 +132,16 @@ if($e->name == 'OnManagerWelcomeHome') {
 							<i class="fa fa-trash" aria-hidden="true"></i> '.$ecm_lang['clear'].'
 						</button>
 					</div>
+					<div id="ecm_notes" style="max-height: 12rem; overflow: auto;"></div>
 				</div>
                 <script type="text/javascript">
 					var doCacheVal = false;
-					var countCachedDocs = null;
+					var ecmAfter = 0, ecmSkipped = [], ecmError = "";
 					
 					function doCache() {
 						doCacheVal = !doCacheVal;
 						if (doCacheVal) {
+							resetNotes();
 							$("#ecm_play_stop > span").text("'.$ecm_lang['stop'].'");
 							$("#ecm_play_stop > i").removeClass("fa-play");
 							$("#ecm_play_stop > i").addClass("fa-stop");
@@ -170,6 +172,41 @@ if($e->name == 'OnManagerWelcomeHome') {
 								bar_color = "#5cb85c";
 							}
 							$("#ecm_progress_bar").css({"width": res.perc+"%", "background-color": bar_color});
+							showNotes(res);
+						}
+					}
+					
+					function resetNotes() {
+						ecmAfter = 0;
+						ecmSkipped = [];
+						ecmError = "";
+					}
+					
+					function showNotes(res) {
+						var box = $("#ecm_notes").empty();
+						var add = function(text) {
+							$("<div>").css("margin-top", ".5rem").text(text).appendTo(box);
+						};
+						if (res.enabled === false) {
+							add("'.$ecm_lang['disabled'].'");
+						}
+						if (res.online === false) {
+							add("'.$ecm_lang['offline'].'");
+						}
+						if (ecmError) {
+							add("'.$ecm_lang['error'].' " + ecmError);
+						}
+						if (ecmSkipped.length) {
+							add("'.$ecm_lang['skipped'].' " + ecmSkipped.length);
+							$.each(ecmSkipped, function(i, p) {
+								var why = p.detail;
+								if (p.reason === "redirect") {
+									why = "'.$ecm_lang['redirect'].' " + p.detail;
+								} else if (p.reason === "not_saved") {
+									why = "'.$ecm_lang['not_saved'].'";
+								}
+								add(p.title + " (" + p.id + "): " + why);
+							});
 						}
 					}
 					
@@ -181,18 +218,23 @@ if($e->name == 'OnManagerWelcomeHome') {
 								data: { 
 									fun: "get",
 									part: "'.$part.'",
+									after: ecmAfter,
 								},
 								success: function(json) {
-								    parseRes(json);
-								    if (json.count_cached_docs < json.count_all_docs && countCachedDocs !== json.count_cached_docs) {
-								        countCachedDocs = json.count_cached_docs;
-								        getCache();
-								    } else {
-								        doCache();
-								    }
+									ecmSkipped = ecmSkipped.concat(json.skipped || []);
+									ecmError = json.error || "";
+									parseRes(json);
+									ecmAfter = json.next || 0;
+									if (ecmAfter > 0) {
+										getCache();
+									} else if (doCacheVal) {
+										doCache();
+									}
 								},
 								error: function() {
-							        doCache();
+									if (doCacheVal) {
+										doCache();
+									}
 								}
 							});
 						}
@@ -210,6 +252,7 @@ if($e->name == 'OnManagerWelcomeHome') {
 					}
 					
 					function refreshCache() {
+						resetNotes();
 						$("#ecm_progress_bar").css({"width": "0%"});
 						$.ajax({
 							url: "'.$ajax_url.'",
@@ -222,6 +265,7 @@ if($e->name == 'OnManagerWelcomeHome') {
 					}
 					
 					function clearCache() {
+						resetNotes();
 						$("#ecm_progress_bar").css({"width": "0%"});
 						$.ajax({
 							url: "'.$ajax_url.'",
@@ -229,8 +273,7 @@ if($e->name == 'OnManagerWelcomeHome') {
 							data: { 
 								fun: "clear",
 						    },
-							success: function(json) {
-								parseRes(json);
+							success: function() {
 								initCache();
 							},
 						});

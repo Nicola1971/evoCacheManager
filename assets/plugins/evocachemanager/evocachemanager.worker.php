@@ -40,11 +40,12 @@ header('Connection: close');
 echo 'ok';
 ecm_release_client();
 
-$todo   = array_diff(ecm_cacheable_docs($modx), ecm_cached_docs($modx));
-$start  = microtime(true);
-$failed = 0;
-$ch     = ecm_curl();
-curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+$todo    = array_diff(ecm_cacheable_docs($modx), ecm_cached_docs($modx));
+$start   = microtime(true);
+$failed  = 0;
+$skipped = array();
+$error   = '';
+$ch      = ecm_curl();
 
 foreach ($todo as $id) {
     if ($id <= $after) {
@@ -55,21 +56,33 @@ foreach ($todo as $id) {
         exit;
     }
     if (microtime(true) - $start > 20) {
-        if (ecm_start_worker($modx, $token, $after) !== '') {
-            break;
+        ecm_log_skipped($modx, $skipped, '');
+        $error = ecm_start_worker($modx, $token, $after);
+        if ($error === '') {
+            exit;
         }
-        exit;
+        $skipped = array();
+        break;
     }
 
     @set_time_limit(60);
-    curl_setopt($ch, CURLOPT_URL, $modx->makeUrl($id, '', '', 'full'));
-    $after  = $id;
-    $failed = curl_exec($ch) === false ? $failed + 1 : 0;
+    list($reason, $detail) = ecm_cache_page($modx, $ch, $id);
+    $after = $id;
+    if ($reason === 'redirect') {
+        $skipped[$id] = 'redirects to ' . $detail;
+    } elseif ($reason === 'not_saved') {
+        $skipped[$id] = 'Evolution did not save it';
+    } elseif ($reason !== '') {
+        $skipped[$id] = $detail;
+    }
+    $failed = $reason === 'connection' ? $failed + 1 : 0;
     if ($failed >= 3) {
-        break; // the site is not answering: don't insist
+        $error = $detail; // the site is not answering: don't insist
+        break;
     }
 }
 
+ecm_log_skipped($modx, $skipped, $error);
 if (ecm_read_token() === $token) {
     @unlink(ecm_token_file());
 }

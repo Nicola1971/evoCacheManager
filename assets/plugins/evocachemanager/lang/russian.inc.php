@@ -1,8 +1,6 @@
 <?php
-$ecm_lang['title'] = 'Управление кэшем';
-$ecm_lang['create'] = 'Создать кэш';
-$ecm_lang['clear'] = 'Очистить кэш';
-$ecm_lang['stop'] = 'Остановить';
-$ecm_lang['refresh_cache'] = 'Новые кэш-файлы будут созданы при запросах страниц.';
-$ecm_lang['caching'] = 'Кэшированность сайта';
-$ecm_lang['refresh'] = 'Обновить';
+// This manager language uses windows-1251: same texts as russian-UTF8, converted
+include __DIR__ . '/russian-UTF8.inc.php';
+foreach ($ecm_lang as $ecm_key => $ecm_text) {
+    $ecm_lang[$ecm_key] = mb_convert_encoding($ecm_text, 'Windows-1251', 'UTF-8');
+}

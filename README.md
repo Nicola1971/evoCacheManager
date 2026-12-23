@@ -19,6 +19,17 @@ When a manager user logs out, the pages that are not cached yet are cached in ba
 ## Hide the widget
 Set **Show widget for** to `Hidden` to use only the cache on logout, with no widget on the dashboard.
 
+## Pages that are not cached
+- A page that cannot be cached (error, redirect, timeout) is skipped and the others go on. The widget lists the skipped pages with the reason. After a logout they are listed in the System Events log.
+- The error, unauthorized and site unavailable pages are not counted, unless one of them is the home page.
+
+## 1.3.4
+- The cache cannot be created while the site is offline, because visitors get an error 503: the widget now says so.
+
+## 1.3.3
+- Pages that cannot be cached no longer block the others, and are listed with the reason.
+- The percentage only counts pages that are really in cache.
+
 ## 1.3.2
 - New `Hidden` value for **Show widget for**.
 

@@ -5,7 +5,7 @@
  * Creates the site cache on manager logout and from an optional dashboard widget
  *
  * @category    plugin
- * @version     1.3.2
+ * @version     1.3.4
  * @license     http://www.gnu.org/copyleft/gpl.html GNU Public License (GPL)
  * @package     evolution
  * @author      Wlatt (wlatt1991@yandex.ru), Updated by Nicola
