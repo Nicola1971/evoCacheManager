@@ -13,6 +13,9 @@ When a manager user logs out, the pages that are not cached yet are cached in ba
 - Nothing happens if the site cache is disabled or the site is offline.
 - It needs the PHP cURL extension, and the server must be able to open its own site URL. If it can't, a warning is written to the System Events log.
 
+## 1.3.1
+- Added Dutch, French, German, Spanish and Ukrainian.
+
 ## 1.3.0
 - New option: create the cache on manager logout.
 - Fixed the 404 on `ajaxevocachemanager.php` when the site is installed in a subfolder (e.g. `http://localhost/mysite/`).
