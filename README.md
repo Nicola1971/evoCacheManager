@@ -1,27 +1,21 @@
 # evoCacheManager
-Plugin that creates the site cache, for Evolution CMS 1.4.x.
+**A fast site for the first visitor too.** evoCacheManager creates the page cache of your Evolution CMS 1.4.x site before anyone asks for it.
 
-- **On manager logout**: the missing pages are cached in background.
-- **From the dashboard**: an optional widget shows how many cacheable pages are already cached, and lets you create or clear the cache. 
+**more info and instructions:** https://www.tattoocms.it/extras/plugins/evocachemanager.html
+
+## Features
+- **Create the cache when you want**: one click on the dashboard widget, and a progress bar shows the pages going into cache.
+- **Create the cache on logout**: finish your work, log out, and the missing pages are cached in background. You don't wait for it.
+- **Always know where you are**: the widget shows how many pages are in cache, and which ones were skipped and why.
+- **Clear the cache** from the same widget.
+- **You choose who sees the widget**: everyone, administrators only, one role, one user, or nobody. Hidden, the cache on logout still works.
+- **Speaks 8 languages**: English, Italian, German, Spanish, French, Dutch, Russian and Ukrainian.
+
+Install the zip with **Extras**.
 
 Created by https://github.com/wlatt1991
 
 Original version (1.2.1) here: https://github.com/wlatt1991/evoCacheManager
-
-## Create the cache on logout
-Set **Create the cache on manager logout** to `Yes` in the plugin configuration (default: `No`).
-When a manager user logs out, the pages that are not cached yet are cached in background, one at a time. The logout does not wait for it.
-
-- Pages already in cache are left as they are.
-- Nothing happens if the site cache is disabled or the site is offline.
-- It needs the PHP cURL extension, and the server must be able to open its own site URL. If it can't, a warning is written to the System Events log.
-
-## Hide the widget
-Set **Show widget for** to `Hidden` to use only the cache on logout, with no widget on the dashboard.
-
-## Pages that are not cached
-- A page that cannot be cached (error, redirect, timeout) is skipped and the others go on. The widget lists the skipped pages with the reason. After a logout they are listed in the System Events log.
-- The error, unauthorized and site unavailable pages are not counted, unless one of them is the home page.
 
 ## 1.3.4
 - The cache cannot be created while the site is offline, because visitors get an error 503: the widget now says so.
