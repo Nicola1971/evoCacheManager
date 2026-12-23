@@ -23,7 +23,8 @@ $user = isset($_SESSION['mgrShortname']) ? $_SESSION['mgrShortname'] : '';
 $wdgVisibility = isset($wdgVisibility) ? $wdgVisibility : '';
 $ThisRole = isset($ThisRole) ? $ThisRole : '';
 $ThisUser = isset($ThisUser) ? $ThisUser : '';
-if ($role != 1 && $wdgVisibility == 'AdminOnly') {
+if ($wdgVisibility == 'Hidden') {
+} elseif ($role != 1 && $wdgVisibility == 'AdminOnly') {
 } elseif ($role == 1 && $wdgVisibility == 'AdminExcluded') {
 } elseif ($role != $ThisRole && $wdgVisibility == 'ThisRoleOnly') {
 } elseif ($user != $ThisUser && $wdgVisibility == 'ThisUserOnly') {
